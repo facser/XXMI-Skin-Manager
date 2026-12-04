@@ -9,14 +9,15 @@ on:
 
 permissions:
   contents: write
-
+env:
+  GIT_DEFAULT_HASH: sha256
 jobs:
   build:
     runs-on: windows-latest
     env:
       PROJ: src/XXMISkinManager/XXMISkinManager.csproj
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: actions/setup-dotnet@v4
         with:
