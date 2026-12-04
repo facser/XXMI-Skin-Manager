@@ -1,0 +1,56 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      PROJ: src/XXMISkinManager/XXMISkinManager.csproj
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish single exe
+        run: >
+          dotnet publish ${{ env.PROJ }} -c Release -r win-x64 -p:Platform=x64
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:IncludeAllContentForSelfExtract=true -p:DebugType=none -o dist/single
+
+      - name: Publish folder version
+        run: >
+          dotnet publish ${{ env.PROJ }} -c Release -r win-x64 -p:Platform=x64
+          -p:DebugType=none -o dist/folder
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $ver = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0,7))" }
+          foreach ($d in 'dist/single','dist/folder') {
+            Copy-Item README.md, README.zh-TW.md, LICENSE, THIRD-PARTY-NOTICES.md -Destination $d
+          }
+          Compress-Archive -Path dist/single/* -DestinationPath "XXMISkinManager-$ver-win-x64.zip"
+          Compress-Archive -Path dist/folder/* -DestinationPath "XXMISkinManager-$ver-win-x64-folder.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XXMISkinManager
+          path: '*.zip'
+
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: '*.zip'
+          generate_release_notes: true
